@@ -93,7 +93,6 @@
   .slot.found { background: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); cursor: pointer; }
   .slot.found:hover { transform: scale(1.3); }
   .slot.now { transform: scale(1.45); box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 2px var(--bg), 0 0 0 3px var(--c); }
-  .slot.lock { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
   .slot.new { animation: pop .7s cubic-bezier(.3,1.6,.5,1); }
   .slot:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
   @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.9); } }
@@ -224,9 +223,8 @@ const store = {
 
 /* ===============================================================
    THE SHAPE
-   4,800 dots that drift between 11 forms, plus a 12th that only
-   appears on someone's 5th visit. Each form has its own colour,
-   and the page's accent colour follows it.
+   4,800 dots that drift between 11 forms. Each form has its own
+   colour, and the page's accent colour follows it.
    To add a form: write a generator below and add it to FORMS.
 ================================================================ */
 (() => {
@@ -235,7 +233,7 @@ const store = {
   const ctx = canvas.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch = matchMedia('(pointer: coarse)').matches;
-  const N = 4800, TAU = Math.PI * 2, UNLOCK_AT = 5, AUTO_MS = 9000;
+  const N = 4800, TAU = Math.PI * 2, AUTO_MS = 9000;
 
   // the same "random" numbers on every visit, so each dot has a fixed place in every form
   let seed = 11;
@@ -359,26 +357,6 @@ const store = {
     o[1] = 0.17 * Math.sin(3.4 * x + 1.4 * Math.sin(2 * z) + t * 0.4) + 0.05 * Math.sin(7 * z + 2 * x - t * 0.3);
   }
 
-  // the 12th: the dots write "nik". Built once the font has loaded.
-  function signature() {
-    const c = document.createElement('canvas'), w = 640, h = 300;
-    c.width = w; c.height = h;
-    const g = c.getContext('2d');
-    g.font = 'italic 400 250px Fraunces, Georgia, serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('nik', w / 2, h / 2 + 10);
-    const d = g.getImageData(0, 0, w, h).data, hits = [];
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 128) hits.push(x, y);
-    const n = hits.length / 2, out = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      const k = Math.floor(R[i][0] * n) * 2;
-      out[i * 3] = (hits[k] - w / 2) / 300;
-      out[i * 3 + 1] = -(hits[k + 1] - h / 2) / 300;
-      out[i * 3 + 2] = (R[i][2] - 0.5) * 0.2;
-    }
-    return fitInside(out, 1.05);
-  }
-
   const FORMS = [
     { name: 'trefoil knot',     color: '#2f5bff', tilt: 0.25, pts: knot() },
     { name: 'lorenz attractor', color: '#ff4d2e', tilt: 0.05, pts: lorenz() },
@@ -391,9 +369,7 @@ const store = {
     { name: 'dunes',            color: '#e0892b', tilt: 0.5,  fn: dunes },
     { name: 'peak',             color: '#5b6b8c', tilt: 0.22, pts: peak() },
     { name: 'linked rings',     color: '#65a30d', tilt: 0.3,  pts: rings() },
-    { name: 'signature',        color: '#1c1c1a', tilt: 0,    pts: null, secret: true, face: true },
   ];
-  const SECRET = FORMS.length - 1;
 
   // ---- visits and the collection ------------------------------------------------
   let fresh = true;
@@ -401,12 +377,11 @@ const store = {
   let visits = store.get('nc.visits', 0);
   if (fresh) { visits += 1; store.set('nc.visits', visits); }
   visits = Math.max(1, visits);
-  const unlocked = visits >= UNLOCK_AT;
   const found = new Set(store.get('nc.found', []));
-  const canShow = k => found.has(FORMS[k].name) && (!FORMS[k].secret || unlocked);
+  const canShow = k => found.has(FORMS[k].name);
 
-  // every visit opens on a different form; the visit that unlocks the 12th opens on it
-  let form = (unlocked && !found.has(FORMS[SECRET].name)) ? SECRET : (visits - 1) % SECRET;
+  // every visit opens on a different form
+  let form = (visits - 1) % FORMS.length;
 
   // ---- interface ---------------------------------------------------------------
   const $ = id => document.getElementById(id);
@@ -420,17 +395,14 @@ const store = {
   });
   if (touch) $('tipFoot').textContent = 'tap the shape for another · swipe sideways to spin it';
 
-  // the card that appears over the dots: what the dot is, and how the 12th works
+  // the card that appears over the dots: which shape a dot is, and how many you've seen
   const count = () => FORMS.filter((f, k) => canShow(k)).length;
   function tipFor(k) {
     const head = $('tipHead');
     if (k == null) head.textContent = `${count()} of ${FORMS.length} found`;
     else if (canShow(k)) head.innerHTML = `<i style="background:${FORMS[k].color}"></i>${FORMS[k].name}`;
-    else if (FORMS[k].secret) head.textContent = 'the 12th shape';
     else head.textContent = 'not found yet';
-    $('tipBody').textContent = unlocked
-      ? `You came back ${UNLOCK_AT} times, so the 12th shape is unlocked. Thanks for visiting.`
-      : `Every visit starts on a new shape. The 12th only appears on your ${UNLOCK_AT}th visit, and this is visit ${visits}.`;
+    $('tipBody').textContent = 'Every visit starts on a different shape.';
   }
   tray.addEventListener('mouseleave', () => tipFor(null));
   // phones have no hover: a tap on the dots shows the card for a few seconds
@@ -445,8 +417,8 @@ const store = {
   function paint(isNew) {
     slots.forEach((b, k) => {
       const f = FORMS[k], ok = canShow(k);
-      b.className = 'slot' + (ok ? ' found' : '') + (k === form ? ' now' : '') + (f.secret && !unlocked ? ' lock' : '') + (isNew && k === form ? ' new' : '');
-      b.setAttribute('aria-label', ok ? `Show the ${f.name}` : f.secret ? `Locked until your ${UNLOCK_AT}th visit` : 'Not found yet');
+      b.className = 'slot' + (ok ? ' found' : '') + (k === form ? ' now' : '') + (isNew && k === form ? ' new' : '');
+      b.setAttribute('aria-label', ok ? `Show the ${f.name}` : 'Not found yet');
     });
     if (!box.matches(':hover')) tipFor(null);
   }
@@ -469,20 +441,12 @@ const store = {
   }
   function next() {
     let k = form;
-    do { k = (k + 1) % FORMS.length; } while (FORMS[k].secret && !unlocked);
-    goTo(k);
+    goTo((form + 1) % FORMS.length);
   }
   const touched = () => { lastTouch = performance.now(); };
 
   // first form of this visit
   { const isNew = !found.has(FORMS[form].name); if (isNew) { found.add(FORMS[form].name); store.set('nc.found', [...found]); } paint(isNew); }
-
-  // the signature needs the font
-  const fontReady = document.fonts ? document.fonts.load('italic 400 250px Fraunces') : Promise.resolve();
-  fontReady.catch(() => {}).then(() => {
-    FORMS[SECRET].pts = signature();
-    if (form === SECRET) { from.set(pos); morphAt = performance.now(); }
-  });
 
   // ---- size ---------------------------------------------------------------------
   let W = 0, H = 0, dpr = 1, wide = true;
@@ -561,10 +525,7 @@ const store = {
     const F = FORMS[form], t = reduce ? 0 : now / 1000, since = (now - morphAt) / 1000;
 
     // turning
-    if (F.face) {
-      const target = Math.round(yaw / TAU) * TAU + Math.sin(t * 0.6) * 0.32;
-      yaw += (target - yaw) * 0.04; spin *= 0.9;
-    } else if (!drag) {
+    if (!drag) {
       yaw += (reduce ? 0 : dt * 0.22) + spin; spin *= 0.95;
     }
     lookX += (aimX - lookX) * 0.04;
