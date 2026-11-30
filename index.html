@@ -745,8 +745,14 @@ const store = {
   const load = () => doc || (doc = fetch('/about/')
     .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(t => new DOMParser().parseFromString(t, 'text/html').querySelector('.about-doc').innerHTML));
-  link.addEventListener('pointerenter', () => load().catch(() => {}));
-  link.addEventListener('focus', () => load().catch(() => {}));
+  // get the About text and its fonts ready in the background, so the first click starts at once
+  const warm = () => {
+    load().catch(() => {});
+    if (document.fonts) ['400 16px Inter', 'italic 400 16px Inter', '600 16px Inter'].forEach(f => document.fonts.load(f).catch(() => {}));
+  };
+  (window.requestIdleCallback || (f => setTimeout(f, 1200)))(warm);
+  link.addEventListener('pointerenter', warm);
+  link.addEventListener('focus', warm);
 
   // a canvas over everything that the dots travel on
   const fly = document.createElement('canvas');
@@ -828,9 +834,9 @@ const store = {
     if (view) return;
     if (busy) return setTimeout(() => open(push), 120);
     busy = true;
-    let html;
-    try { html = await load(); } catch { busy = false; location.href = '/about/'; return; }
     D.freeze(true);
+    let html;
+    try { html = await load(); } catch { D.freeze(false); busy = false; location.href = '/about/'; return; }
     view = document.createElement('div');
     view.className = 'aboutview about-doc';
     view.innerHTML = html;
@@ -847,7 +853,7 @@ const store = {
     document.title = aboutTitle;
     if (reduce) { stage.style.opacity = 0; view.classList.add('shown'); busy = false; return; }
 
-    await document.fonts.ready;
+    await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 250))]);   // never wait long
     shapeOnScreen(sx, sy, ss, sa);
     onto(letterPoints(view.querySelector('main')), tx, ty);
     const from = rgb(D.color);
