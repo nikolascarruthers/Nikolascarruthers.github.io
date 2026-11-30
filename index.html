@@ -9,7 +9,8 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%232f5bff'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,100..900,0..100,0..1;1,9..144,100..900,0..100,0..1&family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/about.css">
 <style>
   :root {
     --bg: #fafaf7;
@@ -74,6 +75,27 @@
   .links a:hover { transform: translateX(8px); color: var(--accent); }
   .links a:hover::after { transform: scaleX(1); }
   .links .ext { color: var(--muted); font-size: .7em; margin-left: 5px; vertical-align: .15em; }
+
+  /* "More": hover (or tap) to slide out the rest of the links */
+  .more { display: flex; flex-direction: column; align-items: flex-start; animation: in .9s .1s cubic-bezier(.2,.8,.2,1) backwards; }
+  .more-btn {
+    all: unset; cursor: pointer; position: relative; color: var(--ink);
+    transition: transform .4s cubic-bezier(.3,1.4,.5,1), color .25s;
+  }
+  .more-btn:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+  .more-btn .plus { display: inline-block; margin-left: 7px; color: var(--muted); font-size: .8em; transition: transform .4s cubic-bezier(.3,1.4,.5,1), color .25s; }
+  .more.open .more-btn { color: var(--accent); }
+  .more.open .plus { transform: rotate(45deg); color: var(--accent); }
+  .more-links { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
+  .more.open .more-links { grid-template-rows: 1fr; }
+  .more-links > div { overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; padding-left: 2px; visibility: hidden; transition: visibility 0s .45s; }
+  .more.open .more-links > div { visibility: visible; transition-delay: 0s; }
+  .more-links a { color: var(--muted); animation: none; opacity: 0; transform: translateY(-6px); transition: opacity .3s, transform .4s cubic-bezier(.3,1.4,.5,1), color .25s; }
+  .more.open .more-links a { opacity: 1; transform: none; }
+  .more.open .more-links a:nth-child(2) { transition-delay: .04s; }
+  .more.open .more-links a:nth-child(3) { transition-delay: .08s; }
+  .more.open .more-links a:nth-child(4) { transition-delay: .12s; }
+  .more.open .more-links a:hover { transform: translateX(8px); transition-delay: 0s; }
   .links a:nth-child(2) { animation-delay: .05s; }
   .links a:nth-child(3) { animation-delay: .1s; }
   .links a:nth-child(4) { animation-delay: .15s; }
@@ -182,6 +204,15 @@
   .peek.on img { transform: rotate(-3deg) scale(1); }
   .peek.phone img { width: 128px; border-radius: 18px; }
 
+  /* ---------- About, opened in place: the dots fly into the text */
+  html.about-open { overflow: hidden; }
+  .page > *:not(.stage) { transition: opacity .5s ease; }
+  html.about-open .page > *:not(.stage) { opacity: 0; pointer-events: none; }
+  .aboutview { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; }
+  .aboutview > * { opacity: 0; transition: opacity .7s ease; }
+  .aboutview.shown > * { opacity: 1; }
+  .flight { position: fixed; inset: 0; z-index: 30; width: 100%; height: 100%; pointer-events: none; }
+
   /* ---------- phones and narrow windows: stack it */
   @media (max-width: 959px) {
     :root { --pad: 18px; }
@@ -206,11 +237,18 @@
 <main class="page">
   <nav class="about links" aria-label="Pages">
     <a href="/about/">About</a>
-    <a href="https://parkguard.app" data-peek="assets/parkguard/home-parked.jpg" data-peek-kind="phone">ParkGuard<span class="ext">↗</span></a>
-    <a href="/portfolio/">Portfolio</a>
     <a href="files/Nikolas_Carruthers_Resume.pdf">Résumé<span class="ext">↗</span></a>
-    <a href="https://www.linkedin.com/in/nikolascarruthers">LinkedIn<span class="ext">↗</span></a>
-    <a href="mailto:nikolas.carruthers@gmail.com">Email</a>
+    <div class="more">
+      <button type="button" class="more-btn" aria-expanded="false" aria-controls="morelinks">More<span class="plus" aria-hidden="true">+</span></button>
+      <div class="more-links" id="morelinks">
+        <div>
+          <a href="https://parkguard.app" data-peek="assets/parkguard/home-parked.jpg" data-peek-kind="phone">ParkGuard<span class="ext">↗</span></a>
+          <a href="/portfolio/">Portfolio</a>
+          <a href="https://www.linkedin.com/in/nikolascarruthers">LinkedIn<span class="ext">↗</span></a>
+          <a href="mailto:nikolas.carruthers@gmail.com">Email</a>
+        </div>
+      </div>
+    </div>
   </nav>
 
   <div class="meta mono">
@@ -533,25 +571,38 @@ const store = {
   const tmp = [0, 0, 0], root = document.documentElement;
   let last = performance.now();
 
+  // where every dot was drawn last frame (canvas pixels), so the About transition
+  // can pick the dots up from exactly where they are. freeze() holds the shape still.
+  const scrX = new Float32Array(N), scrY = new Float32Array(N), scrS = new Float32Array(N), scrA = new Float32Array(N);
+  let frozen = false, frozenT = 0;
+  window.shapeDots = {
+    N, x: scrX, y: scrY, s: scrS, a: scrA, canvas,
+    get dpr() { return dpr; },
+    get color() { return lastCss; },
+    freeze(v) { frozen = v; if (v) frozenT = performance.now() / 1000; else lastTouch = performance.now(); },
+  };
+
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
 
     // drift to the next form after a while, unless someone is playing with it
-    if (!reduce) {
+    if (!reduce && !frozen) {
       const idleFrom = Math.max(morphAt, lastTouch), left = (now - idleFrom) / AUTO_MS;
       if (left >= 1 && !drag && !document.hidden) next();
     }
-    if (!visible || !W) return;
+    if ((!visible && !frozen) || !W) return;
 
-    const F = FORMS[form], t = reduce ? 0 : now / 1000, since = (now - morphAt) / 1000;
+    const F = FORMS[form], t = reduce ? 0 : frozen ? frozenT : now / 1000, since = (now - morphAt) / 1000;
 
     // turning
-    if (!drag) {
+    if (!drag && !frozen) {
       yaw += (reduce ? 0 : dt * 0.22) + spin; spin *= 0.95;
     }
-    lookX += (aimX - lookX) * 0.04;
-    lookY += (aimY - lookY) * 0.04;
+    if (!frozen) {
+      lookX += (aimX - lookX) * 0.04;
+      lookY += (aimY - lookY) * 0.04;
+    }
     tilt += (F.tilt - tilt) * 0.03;
 
     // colour slides from the old form's to the new one's
@@ -588,7 +639,7 @@ const store = {
       let X = ox + x1 * S * k, Y = oy - y2 * S * k;
 
       const ddx = X - mx, ddy = Y - my, d2 = ddx * ddx + ddy * ddy;
-      if (d2 < push2) {
+      if (d2 < push2 && !frozen) {
         const d = Math.sqrt(d2) || 1, f = (1 - d / push) * 22 * dpr;
         X += ddx / d * f; Y += ddy / d * f;
       }
@@ -597,6 +648,7 @@ const store = {
       const size = (0.9 + 1.5 * depth) * dpr;
       ctx.globalAlpha = 0.28 + 0.72 * depth * depth;
       ctx.fillRect(X - size / 2, Y - size / 2, size, size);
+      scrX[i] = X; scrY[i] = Y; scrS[i] = size; scrA[i] = ctx.globalAlpha;
     }
     ctx.globalAlpha = 1;
   }
@@ -657,6 +709,195 @@ const store = {
       c.style.fontVariationSettings = `"wght" ${340 + next * 480}, "SOFT" ${next * 100}, "WONK" 1, "opsz" 144`;
     });
   })();
+})();
+
+/* "More": opens on hover with a mouse, on tap on a phone, and with Enter from the keyboard */
+(() => {
+  const more = document.querySelector('.more'), btn = more.querySelector('.more-btn');
+  const hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const set = open => { more.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+  btn.addEventListener('click', () => set(hover ? true : !more.classList.contains('open')));
+  if (hover) {
+    more.addEventListener('mouseenter', () => set(true));
+    more.addEventListener('mouseleave', () => { if (!more.contains(document.activeElement)) set(false); });
+  }
+  more.addEventListener('focusout', e => { if (!more.contains(e.relatedTarget) && !more.matches(':hover')) set(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+  document.addEventListener('click', e => { if (!more.contains(e.target)) set(false); });
+})();
+
+/* ===============================================================
+   ABOUT, IN PLACE
+   Clicking About makes the dots leave the shape (from whatever angle
+   it's at) and fly into the words of the About page. Going back turns
+   the words into dots that rebuild the shape. The text is read from
+   /about/, so it only has to be edited in one place.
+================================================================ */
+(() => {
+  const link = document.querySelector('.links a[href="/about/"]');
+  const D = window.shapeDots;
+  if (!link || !D || !window.fetch || !history.pushState) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement, stage = D.canvas.parentElement, N = D.N;
+  const homeTitle = document.title, aboutTitle = 'About · Nikolas Carruthers';
+
+  let doc = null;
+  const load = () => doc || (doc = fetch('/about/')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => new DOMParser().parseFromString(t, 'text/html').querySelector('.about-doc').innerHTML));
+  link.addEventListener('pointerenter', () => load().catch(() => {}));
+  link.addEventListener('focus', () => load().catch(() => {}));
+
+  // a canvas over everything that the dots travel on
+  const fly = document.createElement('canvas');
+  fly.className = 'flight'; fly.setAttribute('aria-hidden', 'true');
+  const g = fly.getContext('2d');
+  const sx = new Float32Array(N), sy = new Float32Array(N), tx = new Float32Array(N), ty = new Float32Array(N);
+  const ss = new Float32Array(N), sa = new Float32Array(N);
+  const seed = Array.from({ length: N }, () => [Math.random(), Math.random()]);
+  let view = null, busy = false;
+
+  const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const mix = (a, b, p) => a + (b - a) * p;
+  const rgb = s => (String(s).match(/\d+/g) || [28, 28, 26]).slice(0, 3).map(Number);
+  const INK = [28, 28, 26];
+
+  // where the shape's dots are on screen right now (CSS pixels)
+  function shapeOnScreen(ox, oy, os, oa) {
+    const r = D.canvas.getBoundingClientRect(), k = D.dpr;
+    for (let i = 0; i < N; i++) {
+      ox[i] = r.left + D.x[i] / k; oy[i] = r.top + D.y[i] / k;
+      if (os) { os[i] = D.s[i] / k; oa[i] = D.a[i]; }
+    }
+  }
+  // points inside the letters (and bullets) of the text that's on screen
+  function letterPoints(el) {
+    const w = innerWidth, h = innerHeight, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.textBaseline = 'alphabetic';
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+    for (let n; (n = walk.nextNode());) {
+      const cs = getComputedStyle(n.parentElement);
+      x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const re = /\S+/g;
+      for (let m; (m = re.exec(n.data));) {
+        range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
+        const b = range.getClientRects()[0];
+        if (!b || b.bottom < 0 || b.top > h) continue;
+        x.fillText(m[0], b.left, b.top + b.height * 0.8);
+      }
+    }
+    el.querySelectorAll('li').forEach(li => {
+      const b = li.getBoundingClientRect(), fs = parseFloat(getComputedStyle(li).fontSize);
+      x.fillRect(b.left + 6, b.top + fs * 0.68, 6, 6);
+    });
+    const d = x.getImageData(0, 0, w, h).data, pts = [];
+    for (let y = 0; y < h; y += 2) for (let xx = 0; xx < w; xx += 2) if (d[(y * w + xx) * 4 + 3] > 120) pts.push(xx, y);
+    return pts;
+  }
+  function onto(pts, ox, oy) {
+    const n = pts.length / 2;
+    for (let i = 0; i < N; i++) { const k = Math.floor(seed[i][0] * n) * 2; ox[i] = pts[k]; oy[i] = pts[k + 1]; }
+  }
+  function showFly() {
+    const k = Math.min(devicePixelRatio || 1, 2);
+    fly.width = Math.round(innerWidth * k); fly.height = Math.round(innerHeight * k);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    document.body.appendChild(fly);
+  }
+  // one frame of travel: dots go from (sx, sy) to (tx, ty), each on its own curve
+  function draw(t, delay, col, sizeTo, alphaTo, fadeIn, fadeOut, reverse) {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    g.fillStyle = `rgb(${col})`;
+    for (let i = 0; i < N; i++) {
+      let p = (t - delay - seed[i][1] * 0.45) / 1.1;
+      p = p <= 0 ? 0 : p >= 1 ? 1 : ease(p);
+      const arc = Math.sin(Math.PI * p) * (seed[i][0] - 0.5) * 140;
+      const dx = tx[i] - sx[i], dy = ty[i] - sy[i], len = Math.hypot(dx, dy) || 1;
+      const x = mix(sx[i], tx[i], p) - dy / len * arc, y = mix(sy[i], ty[i], p) + dx / len * arc;
+      const s = reverse ? mix(1.4, ss[i], p) : mix(ss[i], sizeTo, p);
+      const a = reverse ? mix(0.9, sa[i], p) : mix(sa[i], alphaTo, p);
+      g.globalAlpha = a * fadeIn * (1 - fadeOut);
+      g.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+    g.globalAlpha = 1;
+  }
+
+  async function open(push) {
+    if (view) return;
+    if (busy) return setTimeout(() => open(push), 120);
+    busy = true;
+    let html;
+    try { html = await load(); } catch { busy = false; location.href = '/about/'; return; }
+    D.freeze(true);
+    view = document.createElement('div');
+    view.className = 'aboutview about-doc';
+    view.innerHTML = html;
+    view.addEventListener('click', e => {
+      const a = e.target.closest('a');
+      if (!a) return;
+      const href = a.getAttribute('href');
+      if (href === '/') { e.preventDefault(); history.back(); }
+      if (href === '/about/') e.preventDefault();
+    });
+    document.body.appendChild(view);
+    root.classList.add('about-open');
+    if (push) history.pushState({ about: true }, '', '/about/');
+    document.title = aboutTitle;
+    if (reduce) { stage.style.opacity = 0; view.classList.add('shown'); busy = false; return; }
+
+    await document.fonts.ready;
+    shapeOnScreen(sx, sy, ss, sa);
+    onto(letterPoints(view.querySelector('main')), tx, ty);
+    const from = rgb(D.color);
+    showFly(); stage.style.opacity = 0;
+    const t0 = performance.now();
+    (function step(now) {
+      const t = (now - t0) / 1000;
+      const cp = ease(Math.min(1, t / 1.4));
+      if (t > 1.15) view.classList.add('shown');
+      draw(t, 0, from.map((v, k) => Math.round(mix(v, INK[k], cp))), 1.4, 0.9, 1, Math.min(1, Math.max(0, (t - 1.45) / 0.5)), false);
+      if (t < 2) requestAnimationFrame(step); else { fly.remove(); busy = false; }
+    })(t0);
+  }
+
+  async function close() {
+    if (!view) return;
+    if (busy) return setTimeout(close, 120);
+    busy = true;
+    const v = view;
+    document.title = homeTitle;
+    const finish = () => {
+      fly.remove(); v.remove(); view = null;
+      stage.style.opacity = ''; root.classList.remove('about-open');
+      D.freeze(false); busy = false;
+    };
+    if (reduce) return finish();
+
+    onto(letterPoints(v.querySelector('main')), sx, sy);   // the dots start on the words
+    const to = rgb(D.color);
+    showFly();
+    v.classList.remove('shown');
+    const t0 = performance.now();
+    (function step(now) {
+      const t = (now - t0) / 1000;
+      shapeOnScreen(tx, ty, ss, sa);                           // and land on the shape, live
+      const cp = ease(Math.min(1, Math.max(0, (t - 0.25) / 1.3)));
+      draw(t, 0.25, INK.map((v, k) => Math.round(mix(v, to[k], cp))), 0, 0, Math.min(1, t / 0.3), 0, true);
+      if (t > 1.5) root.classList.remove('about-open');
+      if (t < 1.95) requestAnimationFrame(step);
+      else finish();
+    })(t0);
+  }
+
+  link.addEventListener('click', e => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(true);
+  });
+  addEventListener('popstate', () => { if (location.pathname.startsWith('/about')) open(false); else close(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && view && !busy) history.back(); });
 })();
 
 /* San Diego time */
